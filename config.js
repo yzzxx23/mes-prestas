@@ -3,6 +3,6 @@
 // Où trouver ces valeurs : Supabase > ton projet > Project Settings > API Keys
 // (ou le bouton « Connect » en haut du projet).
 window.PRESTAS_CONFIG = {
-  supabaseUrl: "",   // ex : "https://abcdefghijkl.supabase.co"
-  supabaseKey: ""    // la clé « Publishable » (commence par sb_publishable_…)
+  supabaseUrl: "https://vbblhdxlkyqzfgdbdsiw.supabase.co",   // ex : "https://abcdefghijkl.supabase.co"
+  supabaseKey: "sb_publishable_mKS7hc1nDrRdQW7mb3z6MA_gjUghEQS"    // la clé « Publishable » (commence par sb_publishable_…)
 };

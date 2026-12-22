@@ -1,0 +1,51 @@
+# Garde la base Supabase éveillée : l'offre gratuite met en pause un projet
+# qui n'a presque pas d'activité pendant 7 jours.
+# Réglage : dans le dépôt GitHub > Settings > Secrets and variables > Actions,
+# crée deux secrets : SUPABASE_URL et SUPABASE_KEY (la clé publishable).
+name: Garder Supabase actif
+
+on:
+  schedule:
+    - cron: "17 6,18 * * *"   # deux fois par jour (heure UTC)
+  workflow_dispatch:           # bouton « Run workflow » pour tester à la main
+
+permissions:
+  contents: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Interroger la base Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "Les secrets SUPABASE_URL et SUPABASE_KEY ne sont pas encore renseignés."; exit 1
+          fi
+          curl --fail --silent --show-error --retry 3 --retry-delay 20 \
+            -X POST "${SUPABASE_URL%/}/rest/v1/rpc/ping" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo
+          echo "Supabase a bien répondu."
+
+      # GitHub coupe les tâches programmées d'un dépôt public sans activité
+      # depuis 60 jours : si rien n'a bougé depuis 45 jours, on fait un petit commit.
+      - uses: actions/checkout@v4
+      - name: Garder le dépôt actif
+        run: |
+          last=$(git log -1 --format=%ct)
+          now=$(date +%s)
+          if [ $(( (now - last) / 86400 )) -ge 45 ]; then
+            date -u +"%Y-%m-%d %H:%M UTC" > .github/derniere-activite.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/derniere-activite.txt
+            git commit -m "Maintien de l'activité du dépôt"
+            git push
+          else
+            echo "Dépôt actif récemment, rien à faire."
+          fi

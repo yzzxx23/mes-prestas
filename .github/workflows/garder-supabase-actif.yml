@@ -21,12 +21,21 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+          # On nettoie les valeurs : guillemets, espaces, retours à la ligne
+          # ou caractères invisibles copiés par erreur sont retirés.
+          URL=$(printf '%s' "$SUPABASE_URL" | LC_ALL=C tr -cd 'A-Za-z0-9:/._-')
+          KEY=$(printf '%s' "$SUPABASE_KEY" | LC_ALL=C tr -cd 'A-Za-z0-9_-')
+          URL="${URL%/}"
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
             echo "Les secrets SUPABASE_URL et SUPABASE_KEY ne sont pas encore renseignés."; exit 1
           fi
+          case "$URL" in
+            https://*.supabase.co) echo "Adresse utilisée : $URL" ;;
+            *) echo "SUPABASE_URL doit ressembler à https://xxxx.supabase.co (valeur lue : $URL)"; exit 1 ;;
+          esac
           curl --fail --silent --show-error --retry 3 --retry-delay 20 \
-            -X POST "${SUPABASE_URL%/}/rest/v1/rpc/ping" \
-            -H "apikey: $SUPABASE_KEY" \
+            -X POST "$URL/rest/v1/rpc/ping" \
+            -H "apikey: $KEY" \
             -H "Content-Type: application/json" \
             -d '{}'
           echo

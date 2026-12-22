@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Presto</title>
+<meta name="theme-color" content="#1f4d45">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Presto">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#f6f3ee; --card:#ffffff; --ink:#1d2321; --muted:#6b736f; --line:#e6e1d8;
+    --brand:#1f4d45; --brand-2:#2f6b60;
+    --todo:#b4541f; --todo-bg:#fbeadf;
+    --wait:#9a6b00; --wait-bg:#fbf1d4;
+    --paid:#2e7d4f; --paid-bg:#e1f2e7;
+    --late:#b42318; --late-bg:#fde4e1;
+    --r:16px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;font-size:17px;line-height:1.35}
+  button,input,textarea,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+
+  body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+  header{flex:none;z-index:5;background:var(--brand);color:#fff;
+    padding:calc(var(--safe-t) + 14px) 18px 12px}
+  .tabs{display:flex;background:rgba(255,255,255,.12);border-radius:12px;padding:3px;margin-top:12px}
+  .tab{flex:1;border:0;background:none;color:#fff;padding:8px;border-radius:9px;font-weight:600;font-size:15px;opacity:.85;transition:.2s}
+  .tab.on{background:#fff;color:var(--brand);opacity:1}
+
+  /* Pages qu'on fait glisser */
+  .pager{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;
+    scrollbar-width:none;overscroll-behavior-x:contain}
+  .pager::-webkit-scrollbar{display:none}
+  .page{flex:0 0 100%;width:100%;overflow-y:auto;scroll-snap-align:start;scroll-snap-stop:always;-webkit-overflow-scrolling:touch}
+  .band{background:var(--brand);padding:2px 18px 16px}
+  .band .stats{margin-top:0}
+  .top{display:flex;align-items:center;justify-content:space-between}
+  h1{margin:0;font-size:24px;letter-spacing:-.3px}
+  .icon-btn{background:rgba(255,255,255,.14);border:0;color:#fff;width:42px;height:42px;border-radius:12px;font-size:20px}
+
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+  .stat{background:rgba(255,255,255,.1);border-radius:12px;padding:10px 10px 9px;border:0;text-align:left;color:#fff;display:flex;flex-direction:column;justify-content:flex-start}
+  .stat.on{background:#fff;color:var(--ink)}
+  .stat small{display:block;font-size:12px;opacity:.85}
+  .stat b{display:block;font-size:17px;margin-top:2px;white-space:nowrap}
+  .stat span{font-size:12px;opacity:.8}
+
+  .tools{padding:14px 16px 4px;display:flex;flex-direction:column;gap:10px}
+  .search{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#fff}
+  .chips{display:flex;align-items:center;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-size:15px}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .chip.chip-month{background:var(--brand);color:#fff;border-color:var(--brand)}
+
+  main{padding:6px 16px calc(110px + var(--safe-b))}
+  .month{display:flex;justify-content:space-between;align-items:baseline;margin:18px 4px 8px;color:var(--muted);font-size:14px;text-transform:capitalize}
+  .month b{color:var(--ink);font-size:15px}
+
+  .card{background:var(--card);border-radius:var(--r);padding:14px 14px 12px;margin-bottom:10px;
+    box-shadow:0 1px 0 rgba(0,0,0,.04);border:1px solid var(--line)}
+  .card-top{display:flex;justify-content:space-between;gap:10px}
+  .client{font-weight:650;font-size:18px}
+  .amount{font-weight:700;font-size:18px;white-space:nowrap}
+  .desc{color:var(--muted);font-size:15px;margin-top:2px}
+  .meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .badge{font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px}
+  .b-todo{background:var(--todo-bg);color:var(--todo)}
+  .b-wait{background:var(--wait-bg);color:var(--wait)}
+  .b-paid{background:var(--paid-bg);color:var(--paid)}
+  .b-late{background:var(--late-bg);color:var(--late)}
+  .date{font-size:14px;color:var(--muted)}
+  .action{margin-left:auto;border:0;border-radius:10px;padding:9px 12px;font-weight:600;font-size:15px}
+  .a-todo{background:var(--todo);color:#fff}
+  .a-wait{background:var(--paid);color:#fff}
+
+  .empty{text-align:center;color:var(--muted);padding:50px 20px}
+  .empty div{font-size:44px;margin-bottom:8px}
+
+  .fab{position:fixed;right:18px;bottom:calc(20px + var(--safe-b));z-index:6;border:0;background:var(--brand);color:#fff;
+    height:60px;padding:0 24px;border-radius:30px;font-size:18px;font-weight:650;box-shadow:0 8px 24px rgba(31,77,69,.35);transition:transform .25s}
+  .fab.hide{transform:translateY(160px)}
+
+  /* Suivi par mois */
+  .mwrap{padding:14px 16px calc(40px + var(--safe-b))}
+  .year-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .year-nav button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:22px}
+  .year-nav button:disabled{opacity:.3}
+  .year-nav b{font-size:22px}
+  .ycard{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px}
+  .ysub{color:var(--muted);font-size:14px}
+  .ytotal{font-size:30px;font-weight:750;letter-spacing:-.5px;margin:2px 0}
+  .ygrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+  .ygrid div{background:var(--bg);border-radius:10px;padding:8px 10px}
+  .ygrid small{display:block;font-size:12px;color:var(--muted)}
+  .ygrid b{font-size:15px;white-space:nowrap}
+  .chart{display:flex;gap:5px;height:130px;margin-top:18px}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;min-width:0}
+  .bar-area{flex:1;width:100%;display:flex;align-items:flex-end}
+  .bar{width:100%;background:#e3ddd2;border-radius:6px 6px 3px 3px;position:relative;overflow:hidden;min-height:3px}
+  .bar i{position:absolute;left:0;right:0;bottom:0;background:var(--paid)}
+  .bar-col span{font-size:12px;color:var(--muted)}
+  .bar-col.cur span{color:var(--ink);font-weight:800}
+  .legend{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:10px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .msec{margin:22px 4px 8px;color:var(--muted);font-size:14px}
+  .mcard{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--r);
+    padding:14px;margin-bottom:10px;scroll-margin-top:12px}
+  .mtop{display:flex;justify-content:space-between;align-items:baseline}
+  .mname{font-weight:650;font-size:18px;text-transform:capitalize}
+  .mtotal{font-weight:700;font-size:18px}
+  .mcount{color:var(--muted);font-size:14px;margin-top:1px}
+  .prog{height:8px;background:#eee8de;border-radius:4px;overflow:hidden;display:flex;margin:10px 0 9px}
+  .prog i{display:block;height:100%}
+  .mlines{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+  .mfoot{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+  .mfoot em{font-style:normal;color:var(--brand);font-weight:600}
+
+  /* Feuille du bas */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:10;display:none}
+  .overlay.open{display:block}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--bg);border-radius:22px 22px 0 0;
+    max-height:92vh;overflow-y:auto;transform:translateY(105%);transition:transform .25s ease;
+    padding:10px 18px calc(24px + var(--safe-b))}
+  .sheet.open{transform:none}
+  .grab{width:40px;height:5px;border-radius:3px;background:#cfc8bc;margin:0 auto 10px}
+  .sheet h2{margin:4px 0 14px;font-size:21px}
+  label{display:block;font-size:14px;color:var(--muted);margin:12px 2px 5px}
+  .field{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:17px}
+  textarea.field{min-height:70px;resize:vertical}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .toggle{display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--line);
+    border-radius:12px;padding:12px 14px;margin-top:14px}
+  .toggle b{font-weight:600}
+  .switch{position:relative;width:52px;height:32px;flex:none}
+  .switch input{opacity:0;width:0;height:0}
+  .switch i{position:absolute;inset:0;background:#d5cfc5;border-radius:16px;transition:.2s}
+  .switch i:before{content:"";position:absolute;width:26px;height:26px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .switch input:checked + i{background:var(--paid)}
+  .switch input:checked + i:before{transform:translateX(20px)}
+  .sub{padding:0 2px 4px}
+  .btns{display:flex;gap:10px;margin-top:20px}
+  .btn{flex:1;border:0;border-radius:14px;padding:15px;font-weight:650;font-size:17px}
+  .btn-main{background:var(--brand);color:#fff}
+  .btn-ghost{background:#fff;border:1px solid var(--line)}
+  .btn-danger{background:none;color:var(--late);border:0;margin-top:14px;width:100%;padding:12px;font-weight:600}
+  .ac{position:relative}
+  .suggest{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 10px 28px rgba(0,0,0,.14);z-index:3;overflow:hidden}
+  .suggest button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;
+    padding:14px;border-bottom:1px solid var(--line);font-size:17px}
+  .suggest button:last-child{border-bottom:0}
+  .suggest button:active{background:var(--bg)}
+  .suggest small{color:var(--muted);font-size:13px;white-space:nowrap}
+  .dialog-bg{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:24px}
+  .dialog{background:var(--bg);border-radius:18px;padding:22px 18px 18px;max-width:340px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  .dialog p{margin:0;font-size:18px;font-weight:650;text-align:center}
+  .dialog .sub-msg{font-size:15px;font-weight:400;color:var(--muted);margin-top:6px}
+  .dialog .btns{margin-top:18px}
+  .btn-red{background:var(--late);color:#fff}
+  .top-btns{display:flex;gap:8px}
+  .sync-btn{position:relative}
+  .sync-btn svg{width:22px;height:22px;display:block;margin:auto}
+  .sync-btn i{position:absolute;right:6px;bottom:6px;width:10px;height:10px;border-radius:50%;border:2px solid var(--brand);background:#9aa}
+  .sync-btn[data-s="ok"] i{background:#5fd08f}
+  .sync-btn[data-s="syncing"] i{background:#f5c542;animation:pulse 1s infinite}
+  .sync-btn[data-s="error"] i,.sync-btn[data-s="login"] i{background:#ff6b5b}
+  .sync-btn[data-s="offline"] i{background:#b8b2a7}
+  @keyframes pulse{50%{opacity:.3}}
+  .sync-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px;margin-bottom:10px}
+  .sync-card .st{font-size:14px;color:var(--muted);margin-top:3px}
+  .sync-card .err{color:var(--late)}
+  .sync-card .btns{margin-top:12px}
+  .sync-card .btn{padding:11px;font-size:15px}
+  .login-err{color:var(--late);font-size:14px;margin:10px 2px 0;min-height:1em}
+  .menu-item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px;margin-bottom:10px}
+  .menu-item small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+  .note{font-size:14px;color:var(--muted);margin:14px 2px 0}
+
+  .toast{position:fixed;left:50%;bottom:calc(96px + var(--safe-b));transform:translateX(-50%) translateY(20px);opacity:0;
+    background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;z-index:20;transition:.25s;font-size:15px;
+    display:flex;gap:14px;align-items:center;white-space:nowrap;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+  .toast button{background:none;border:0;color:#9fe0c4;font-weight:700}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top">
+    <h1>Presto</h1>
+    <div class="top-btns">
+      <button class="icon-btn sync-btn" id="btnSync" aria-label="Synchronisation" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10a4 4 0 0 1 0 8H7z"/></svg><i></i>
+      </button>
+      <button class="icon-btn" id="btnMenu" aria-label="Réglages">⚙︎</button>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab on" data-page="0">Prestations</button>
+    <button class="tab" data-page="1">Suivi par mois</button>
+  </div>
+</header>
+
+<div class="pager" id="pager">
+<section class="page" id="pageList">
+  <div class="band"><div class="stats">
+    <button class="stat" data-f="todo"><small>À facturer</small><b id="sTodo">0 €</b><span id="nTodo"></span></button>
+    <button class="stat" data-f="wait"><small>À encaisser</small><b id="sWait">0 €</b><span id="nWait"></span></button>
+    <button class="stat" data-f="paid"><small>Encaissé (mois)</small><b id="sPaid">0 €</b><span id="nPaid"></span></button>
+  </div></div>
+
+<div class="tools">
+  <input class="search" id="q" type="search" placeholder="Rechercher un client…" autocomplete="off">
+  <div class="chips" id="chips">
+    <button class="chip chip-month" id="monthChip" hidden></button>
+    <button class="chip on" data-f="all">Toutes</button>
+    <button class="chip" data-f="todo">À facturer</button>
+    <button class="chip" data-f="wait">À encaisser</button>
+    <button class="chip" data-f="late">En retard</button>
+    <button class="chip" data-f="paid">Payées</button>
+  </div>
+</div>
+
+<main id="list"></main>
+</section>
+
+<section class="page" id="pageMonths">
+  <div class="mwrap">
+    <div class="year-nav">
+      <button id="yPrev" aria-label="Année précédente">‹</button><b id="yLabel"></b><button id="yNext" aria-label="Année suivante">›</button>
+    </div>
+    <div id="months"></div>
+  </div>
+</section>
+</div>
+
+<button class="fab" id="btnAdd">＋ Prestation</button>
+
+<div class="overlay" id="overlay"></div>
+
+<!-- Formulaire prestation -->
+<section class="sheet" id="sheetForm" aria-modal="true" role="dialog">
+  <div class="grab"></div>
+  <h2 id="formTitle">Nouvelle prestation</h2>
+  <form id="form" autocomplete="off">
+    <label for="fClient">Client</label>
+    <div class="ac">
+      <input class="field" id="fClient" required placeholder="Nom du client" autocomplete="off" autocorrect="off" autocapitalize="words">
+      <div class="suggest" id="suggest" hidden></div>
+    </div>
+
+    <label for="fDesc">Prestation</label>
+    <input class="field" id="fDesc" placeholder="Ex : ménage 3 h, repassage…">
+
+    <div class="row">
+      <div><label for="fDate">Date</label><input class="field" id="fDate" type="date" required></div>
+      <div><label for="fAmount">Montant (€)</label><input class="field" id="fAmount" type="text" inputmode="decimal" placeholder="0,00"></div>
+    </div>
+
+    <div class="toggle"><b>Facture faite</b><label class="switch"><input type="checkbox" id="fInvoiced"><i></i></label></div>
+    <div class="sub" id="invoiceBox">
+      <div class="row">
+        <div><label for="fInvNum">N° de facture</label><input class="field" id="fInvNum" placeholder="Facultatif"></div>
+        <div><label for="fInvDate">Date facture</label><input class="field" id="fInvDate" type="date"></div>
+      </div>
+    </div>
+
+    <div class="toggle"><b>Payée</b><label class="switch"><input type="checkbox" id="fPaid"><i></i></label></div>
+    <div class="sub" id="paidBox">
+      <div class="row">
+        <div><label for="fPaidDate">Date de paiement</label><input class="field" id="fPaidDate" type="date"></div>
+        <div><label for="fMethod">Moyen</label>
+          <select class="field" id="fMethod">
+            <option value="">—</option><option>Virement</option><option>Chèque</option><option>Espèces</option><option>CESU</option><option>Carte</option><option>Autre</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <label for="fNotes">Notes</label>
+    <textarea class="field" id="fNotes" placeholder="Facultatif"></textarea>
+
+    <div class="btns">
+      <button type="button" class="btn btn-ghost" id="btnCancel">Annuler</button>
+      <button type="button" class="btn btn-main" id="btnSave">Enregistrer</button>
+    </div>
+    <button type="button" class="btn-danger" id="btnDelete">Supprimer cette prestation</button>
+  </form>
+</section>
+
+<!-- Réglages -->
+<section class="sheet" id="sheetMenu" aria-modal="true" role="dialog">
+  <div class="grab"></div>
+  <h2>Réglages</h2>
+  <div class="sync-card" id="syncCard" hidden></div>
+  <button class="menu-item" id="btnBackup"><b>Sauvegarder mes données</b><small>Télécharge un fichier de sauvegarde</small></button>
+  <button class="menu-item" id="btnRestore"><b>Restaurer une sauvegarde</b><small>Remplace les données par celles du fichier</small></button>
+  <button class="menu-item" id="btnCsv"><b>Exporter en tableau (CSV)</b><small>Pour Excel ou pour la compta</small></button>
+  <input type="file" id="fileIn" accept=".json,application/json" hidden>
+  <label for="lateDays">Une facture est « en retard » après</label>
+  <select class="field" id="lateDays">
+    <option value="15">15 jours</option><option value="30">30 jours</option><option value="45">45 jours</option><option value="60">60 jours</option>
+  </select>
+  <p class="note" id="lastBackup"></p>
+  <p class="note" id="storageNote">Les données sont enregistrées uniquement sur ce téléphone. Pense à faire une sauvegarde de temps en temps.</p>
+  <div class="btns"><button class="btn btn-ghost" id="btnCloseMenu">Fermer</button></div>
+</section>
+
+<!-- Connexion -->
+<section class="sheet" id="sheetLogin" aria-modal="true" role="dialog">
+  <div class="grab"></div>
+  <h2>Connexion</h2>
+  <p class="note" style="margin-top:0">Connecte-toi pour retrouver tes prestations sur ton téléphone et sur ton ordinateur.</p>
+  <form id="loginForm" autocomplete="on">
+    <label for="lEmail">E-mail</label>
+    <input class="field" id="lEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" autocorrect="off">
+    <label for="lPass">Mot de passe</label>
+    <input class="field" id="lPass" type="password" autocomplete="current-password">
+    <p class="login-err" id="lErr"></p>
+    <div class="btns">
+      <button type="button" class="btn btn-ghost" id="lLater">Plus tard</button>
+      <button type="button" class="btn btn-main" id="lGo">Se connecter</button>
+    </div>
+  </form>
+</section>
+
+<div class="dialog-bg" id="dlg" hidden>
+  <div class="dialog" role="alertdialog" aria-modal="true">
+    <p id="dlgMsg"></p><p class="sub-msg" id="dlgSub"></p>
+    <div class="btns"><button class="btn btn-ghost" id="dlgNo">Annuler</button><button class="btn btn-red" id="dlgYes">Supprimer</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo" hidden>Annuler</button></div>
+
+<script src="config.js"></script>
+<script>
+(() => {
+  const KEY = 'prestas.v1', SETTINGS = 'prestas.settings';
+  const $ = s => document.querySelector(s);
+  const euro = new Intl.NumberFormat('fr-FR', {style:'currency', currency:'EUR'});
+  const today = () => new Date().toISOString().slice(0,10);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmtDate = d => d ? new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) : '';
+  const parseAmount = v => { const n = parseFloat(String(v).replace(/\s/g,'').replace(',','.')); return isNaN(n) ? 0 : Math.round(n*100)/100; };
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+  let items = load();
+  let settings = Object.assign({lateDays:30, lastBackup:null}, JSON.parse(localStorage.getItem(SETTINGS) || '{}'));
+  let filter = 'all', query = '', editingId = null, monthFilter = null, year = new Date().getFullYear();
+
+  function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
+  // Chaque modif est horodatée et marquée « à envoyer » pour la synchro
+  const SYNC = 'prestas.sync';
+  let sync = Object.assign({dirty:{}, tomb:{}, user:null, last:null}, JSON.parse(localStorage.getItem(SYNC) || '{}'));
+  const sig = p => { const {updated, ...rest} = p; return JSON.stringify(rest); };
+  let snap = new Map(items.map(p => [p.id, sig(p)]));
+  function save(){
+    const now = Date.now(), next = new Map();
+    for (const p of items){
+      const s = sig(p);
+      if (snap.get(p.id) !== s || !p.updated){ p.updated = now; sync.dirty[p.id] = 1; delete sync.tomb[p.id]; }
+      next.set(p.id, s);
+    }
+    for (const id of snap.keys()) if (!next.has(id)){ sync.dirty[id] = 1; sync.tomb[id] = now; }
+    snap = next;
+    localStorage.setItem(KEY, JSON.stringify(items)); saveSync();
+    scheduleSync();
+  }
+  function writeLocal(){ snap = new Map(items.map(p => [p.id, sig(p)])); localStorage.setItem(KEY, JSON.stringify(items)); }
+  function saveSync(){ localStorage.setItem(SYNC, JSON.stringify(sync)); }
+  function saveSettings(){ localStorage.setItem(SETTINGS, JSON.stringify(settings)); }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+  function daysSince(d){ return Math.floor((Date.now() - new Date(d+'T12:00')) / 864e5); }
+  function status(p){
+    if (p.paid) return 'paid';
+    if (!p.invoiced) return 'todo';
+    return daysSince(p.invoiceDate || p.date) > settings.lateDays ? 'late' : 'wait';
+  }
+
+  function render(){
+    // Résumé
+    const month = today().slice(0,7);
+    let todo=0,nt=0, wait=0,nw=0, paid=0,np=0;
+    for (const p of items){
+      const s = status(p);
+      if (s==='todo'){ todo+=p.amount; nt++; }
+      else if (s==='wait'||s==='late'){ wait+=p.amount; nw++; }
+      else if ((p.paidDate||'').startsWith(month)){ paid+=p.amount; np++; }
+    }
+    $('#sTodo').textContent = euro.format(todo); $('#nTodo').textContent = nt ? nt+' presta'+(nt>1?'s':'') : '';
+    $('#sWait').textContent = euro.format(wait); $('#nWait').textContent = nw ? nw+' facture'+(nw>1?'s':'') : '';
+    $('#sPaid').textContent = euro.format(paid); $('#nPaid').textContent = np ? np+' paiement'+(np>1?'s':'') : '';
+    document.querySelectorAll('.stat').forEach(b => b.classList.toggle('on', b.dataset.f===filter));
+    document.querySelectorAll('.chip[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f===filter));
+    const mc = $('#monthChip'); mc.hidden = !monthFilter;
+    if (monthFilter) mc.textContent = monthLabel(monthFilter) + '  ×';
+    renderMonths();
+
+    // Liste
+    const q = query.trim().toLowerCase();
+    const list = items
+      .filter(p => {
+        const s = status(p);
+        if (monthFilter && !p.date.startsWith(monthFilter)) return false;
+        if (filter==='wait' && !(s==='wait'||s==='late')) return false;
+        if (filter!=='all' && filter!=='wait' && s!==filter) return false;
+        return !q || (p.client+' '+(p.desc||'')+' '+(p.invoiceNum||'')).toLowerCase().includes(q);
+      })
+      .sort((a,b) => b.date.localeCompare(a.date) || b.created - a.created);
+
+    if (!list.length){
+      $('#list').innerHTML = items.length
+        ? `<div class="empty"><div>🔍</div>Rien à afficher ici.</div>`
+        : `<div class="empty"><div>📋</div>Aucune prestation pour l'instant.<br>Appuie sur « ＋ Prestation » pour commencer.</div>`;
+      return;
+    }
+
+    let html = '', cur = '';
+    const groups = {};
+    for (const p of list){ const m = p.date.slice(0,7); (groups[m] ||= []).push(p); }
+    for (const m of Object.keys(groups)){
+      const total = groups[m].reduce((t,p)=>t+p.amount,0);
+      const label = new Date(m+'-15').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+      html += `<div class="month"><span>${label}</span><b>${euro.format(total)}</b></div>`;
+      for (const p of groups[m]) html += card(p);
+    }
+    $('#list').innerHTML = html;
+  }
+
+  function monthLabel(key, opt={month:'long', year:'numeric'}){ return new Date(key+'-15T12:00').toLocaleDateString('fr-FR', opt); }
+
+  // ----- Suivi par mois -----
+  function renderMonths(){
+    const thisYear = new Date().getFullYear();
+    const years = items.map(p => +p.date.slice(0,4)).concat(thisYear);
+    const minY = Math.min(...years), maxY = Math.max(...years);
+    year = Math.min(Math.max(year, minY), maxY);
+    $('#yLabel').textContent = year; $('#yPrev').disabled = year<=minY; $('#yNext').disabled = year>=maxY;
+
+    const stats = [];
+    for (let m=1; m<=12; m++){
+      const key = year+'-'+String(m).padStart(2,'0');
+      const s = {key, n:0, total:0, paid:0, wait:0, late:0, todo:0, recv:0};
+      for (const p of items){
+        if (p.date.startsWith(key)){ s.n++; s.total += p.amount; s[status(p)] += p.amount; }
+        if (p.paid && (p.paidDate||'').startsWith(key)) s.recv += p.amount;
+      }
+      stats.push(s);
+    }
+    const Y = stats.reduce((a,s) => { for (const k in a) a[k] += s[k]; return a; }, {n:0,total:0,paid:0,wait:0,late:0,todo:0,recv:0});
+    const max = Math.max(...stats.map(s => s.total), 1), cur = today().slice(0,7);
+
+    let html = `<div class="ycard">
+      <div class="ysub">Total des prestations ${year}</div>
+      <div class="ytotal">${euro.format(Y.total)}</div>
+      <div class="ysub">${Y.n} prestation${Y.n>1?'s':''}</div>
+      <div class="ygrid">
+        <div><small>Encaissé</small><b>${euro.format(Y.paid)}</b></div>
+        <div><small>À encaisser</small><b>${euro.format(Y.wait+Y.late)}</b></div>
+        <div><small>À facturer</small><b>${euro.format(Y.todo)}</b></div>
+      </div>
+      <div class="chart">${stats.map((s,i) => `<button class="bar-col${s.key===cur?' cur':''}" data-goto="${s.key}" aria-label="${monthLabel(s.key)} : ${euro.format(s.total)}">
+        <div class="bar-area"><div class="bar" style="height:${s.total ? Math.max(4, s.total/max*100) : 0}%"><i style="height:${s.total ? s.paid/s.total*100 : 0}%"></i></div></div>
+        <span>${'JFMAMJJASOND'[i]}</span></button>`).join('')}</div>
+      <div class="legend"><span><i style="background:var(--paid)"></i>Encaissé</span><span><i style="background:#e3ddd2"></i>Pas encore payé</span></div>
+    </div>`;
+
+    const shown = stats.filter(s => s.n || s.recv).reverse();
+    if (!shown.length) html += `<div class="empty"><div>📅</div>Aucune prestation en ${year}.</div>`;
+    else html += `<div class="msec">Mois par mois</div>`;
+    for (const s of shown){
+      const pct = v => s.total ? v/s.total*100 : 0, lines = [];
+      if (s.paid) lines.push(`<span><i class="dot" style="background:var(--paid)"></i>Encaissé ${euro.format(s.paid)}</span>`);
+      if (s.wait+s.late) lines.push(`<span><i class="dot" style="background:var(--wait)"></i>En attente ${euro.format(s.wait+s.late)}</span>`);
+      if (s.todo) lines.push(`<span><i class="dot" style="background:var(--todo)"></i>À facturer ${euro.format(s.todo)}</span>`);
+      if (s.late) lines.push(`<span style="color:var(--late)">dont ${euro.format(s.late)} en retard</span>`);
+      html += `<button class="mcard" id="m-${s.key}" data-month="${s.key}">
+        <div class="mtop"><span class="mname">${monthLabel(s.key,{month:'long'})}</span><span class="mtotal">${euro.format(s.total)}</span></div>
+        <div class="mcount">${s.n} prestation${s.n>1?'s':''}${s.n && s.paid===s.total ? ' · tout est payé ✓' : ''}</div>
+        ${s.n ? `<div class="prog"><i style="width:${pct(s.paid)}%;background:var(--paid)"></i><i style="width:${pct(s.wait)}%;background:var(--wait)"></i><i style="width:${pct(s.late)}%;background:var(--late)"></i><i style="width:${pct(s.todo)}%;background:var(--todo)"></i></div>
+        <div class="mlines">${lines.join('')}</div>` : ''}
+        <div class="mfoot"><span>Argent reçu ce mois-ci : <b>${euro.format(s.recv)}</b></span>${s.n ? '<em>Voir ›</em>' : ''}</div>
+      </button>`;
+    }
+    $('#months').innerHTML = html;
+  }
+
+  $('#months').addEventListener('click', e => {
+    const bar = e.target.closest('[data-goto]');
+    if (bar){ const el = document.getElementById('m-'+bar.dataset.goto); if (el) el.scrollIntoView({behavior:'smooth', block:'start', inline:'nearest'}); return; }
+    const m = e.target.closest('[data-month]');
+    if (m && items.some(p => p.date.startsWith(m.dataset.month))){
+      monthFilter = m.dataset.month; filter = 'all'; query = ''; $('#q').value = '';
+      render(); $('#pageList').scrollTop = 0; goPage(0);
+    }
+  });
+  $('#yPrev').addEventListener('click', () => { year--; renderMonths(); });
+  $('#yNext').addEventListener('click', () => { year++; renderMonths(); });
+  $('#monthChip').addEventListener('click', () => { monthFilter = null; render(); });
+
+  // ----- Glisser entre les deux pages -----
+  const pager = $('#pager');
+  function goPage(i){ pager.scrollTo({left: i*pager.clientWidth, behavior:'smooth'}); }
+  function setPage(i){
+    document.querySelectorAll('.tab').forEach((t,k) => t.classList.toggle('on', k===i));
+    $('#btnAdd').classList.toggle('hide', i===1);
+  }
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => goPage(+t.dataset.page)));
+  pager.addEventListener('scroll', () => setPage(Math.round(pager.scrollLeft / pager.clientWidth)), {passive:true});
+
+  function card(p){
+    const s = status(p);
+    const badge = {
+      todo: `<span class="badge b-todo">À facturer</span>`,
+      wait: `<span class="badge b-wait">Facturée · en attente</span>`,
+      late: `<span class="badge b-late">Impayée depuis ${daysSince(p.invoiceDate||p.date)} j</span>`,
+      paid: `<span class="badge b-paid">Payée${p.paidDate ? ' le '+fmtDate(p.paidDate) : ''}</span>`
+    }[s];
+    const action = s==='todo' ? `<button class="action a-todo" data-act="invoice" data-id="${p.id}">Facture faite</button>`
+                : (s==='wait'||s==='late') ? `<button class="action a-wait" data-act="pay" data-id="${p.id}">Payée</button>` : '';
+    return `<div class="card" data-id="${p.id}">
+      <div class="card-top"><div><div class="client">${esc(p.client)}</div>${p.desc?`<div class="desc">${esc(p.desc)}</div>`:''}</div>
+      <div class="amount">${euro.format(p.amount)}</div></div>
+      <div class="meta"><span class="date">${fmtDate(p.date)}${p.invoiceNum?' · n° '+esc(p.invoiceNum):''}</span>${badge}${action}</div>
+    </div>`;
+  }
+
+  // Actions rapides + ouverture d'une fiche
+  $('#list').addEventListener('click', e => {
+    const act = e.target.closest('[data-act]');
+    if (act){
+      const p = items.find(x => x.id===act.dataset.id); if (!p) return;
+      const before = {...p};
+      if (act.dataset.act==='invoice'){ p.invoiced = true; p.invoiceDate ||= today(); toast('Facture marquée comme faite', before); }
+      else { p.paid = true; p.paidDate ||= today(); toast('Paiement enregistré 👍', before); }
+      save(); render(); return;
+    }
+    const c = e.target.closest('.card'); if (c) openForm(c.dataset.id);
+  });
+
+  // Filtres
+  document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => {
+    filter = (filter===b.dataset.f && b.classList.contains('stat')) ? 'all' : b.dataset.f; render();
+  }));
+  $('#q').addEventListener('input', e => { query = e.target.value; render(); });
+
+  // Feuilles
+  function openSheet(id){ $('#overlay').classList.add('open'); $(id).classList.add('open'); }
+  function closeSheets(){ $('#overlay').classList.remove('open'); document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open')); }
+  $('#overlay').addEventListener('click', closeSheets);
+
+  // Formulaire
+  const f = id => $('#'+id);
+  function syncBoxes(){ f('invoiceBox').style.display = f('fInvoiced').checked ? '' : 'none'; f('paidBox').style.display = f('fPaid').checked ? '' : 'none'; }
+  f('fInvoiced').addEventListener('change', () => { if (f('fInvoiced').checked && !f('fInvDate').value) f('fInvDate').value = today(); if (!f('fInvoiced').checked) f('fPaid').checked = false; syncBoxes(); });
+  f('fPaid').addEventListener('change', () => { if (f('fPaid').checked){ if (!f('fPaidDate').value) f('fPaidDate').value = today(); if (!f('fInvoiced').checked){ f('fInvoiced').checked = true; if (!f('fInvDate').value) f('fInvDate').value = today(); } } syncBoxes(); });
+
+  function openForm(id){
+    editingId = id || null;
+    const p = items.find(x => x.id===id) || {};
+    $('#formTitle').textContent = id ? 'Modifier la prestation' : 'Nouvelle prestation';
+    f('fClient').value = p.client || '';
+    f('fDesc').value = p.desc || '';
+    f('fDate').value = p.date || today();
+    f('fAmount').value = p.amount != null ? String(p.amount).replace('.',',') : '';
+    f('fInvoiced').checked = !!p.invoiced; f('fInvNum').value = p.invoiceNum || ''; f('fInvDate').value = p.invoiceDate || '';
+    f('fPaid').checked = !!p.paid; f('fPaidDate').value = p.paidDate || ''; f('fMethod').value = p.method || '';
+    f('fNotes').value = p.notes || '';
+    $('#btnDelete').style.display = id ? '' : 'none';
+    $('#suggest').hidden = true;
+    syncBoxes(); openSheet('#sheetForm');
+  }
+  $('#btnAdd').addEventListener('click', () => openForm());
+  $('#btnCancel').addEventListener('click', closeSheets);
+
+  $('#form').addEventListener('submit', e => { e.preventDefault(); saveForm(); });
+  $('#btnSave').addEventListener('click', saveForm);
+  function saveForm(){
+    const data = {
+      client: f('fClient').value.trim(), desc: f('fDesc').value.trim(), date: f('fDate').value || today(),
+      amount: parseAmount(f('fAmount').value),
+      invoiced: f('fInvoiced').checked, invoiceNum: f('fInvNum').value.trim(), invoiceDate: f('fInvoiced').checked ? (f('fInvDate').value || today()) : '',
+      paid: f('fPaid').checked, paidDate: f('fPaid').checked ? (f('fPaidDate').value || today()) : '', method: f('fPaid').checked ? f('fMethod').value : '',
+      notes: f('fNotes').value.trim()
+    };
+    if (!data.client){ f('fClient').focus(); toast('Indique le nom du client'); return; }
+    const known = clientList().find(c => norm(c.name) === norm(data.client));
+    if (known) data.client = known.name;
+    if (editingId) Object.assign(items.find(x=>x.id===editingId), data);
+    else items.push({id: uid(), created: Date.now(), ...data});
+    save(); closeSheets(); render(); toast(editingId ? 'Modifications enregistrées' : 'Prestation ajoutée');
+  }
+
+  $('#btnDelete').addEventListener('click', async () => {
+    const id = editingId, p = items.find(x => x.id===id); if (!p) return;
+    if (!(await ask('Supprimer cette prestation ?', `${p.client} · ${euro.format(p.amount)} · ${fmtDate(p.date)}`))) return;
+    const idx = items.findIndex(x=>x.id===id); if (idx < 0) return; const [removed] = items.splice(idx,1);
+    save(); closeSheets(); render();
+    toast('Prestation supprimée', null, () => { items.splice(idx,0,removed); save(); render(); });
+  });
+
+  // Fenêtre de confirmation
+  function ask(msg, sub = '', yes = 'Supprimer'){
+    return new Promise(res => {
+      $('#dlgMsg').textContent = msg; $('#dlgSub').textContent = sub; $('#dlgSub').hidden = !sub;
+      $('#dlgYes').textContent = yes; $('#dlg').hidden = false;
+      const done = v => { $('#dlg').hidden = true; $('#dlgYes').onclick = $('#dlgNo').onclick = null; res(v); };
+      $('#dlgYes').onclick = () => done(true); $('#dlgNo').onclick = () => done(false);
+    });
+  }
+
+  // Suggestions de clients pendant la frappe
+  const norm = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  function clientList(){
+    const map = new Map();
+    for (const p of [...items].sort((a,b) => b.date.localeCompare(a.date) || b.created - a.created)){
+      const k = norm(p.client); if (!k) continue;
+      if (!map.has(k)) map.set(k, {name:p.client, last:p, count:0});
+      map.get(k).count++;
+    }
+    return [...map.values()];
+  }
+  function showSuggest(){
+    const q = norm(f('fClient').value), box = $('#suggest');
+    if (!q){ box.hidden = true; return; }
+    const list = clientList()
+      .filter(c => norm(c.name).includes(q) && norm(c.name) !== q)
+      .sort((a,b) => norm(b.name).startsWith(q) - norm(a.name).startsWith(q))
+      .slice(0,5);
+    if (!list.length){ box.hidden = true; return; }
+    box.innerHTML = list.map(c => `<button type="button" data-name="${esc(c.name)}"><span>${esc(c.name)}</span>
+      <small>${esc(c.last.desc || '')}${c.last.desc ? ' · ' : ''}${euro.format(c.last.amount)}</small></button>`).join('');
+    box.hidden = false;
+  }
+  function pickClient(name){
+    f('fClient').value = name; $('#suggest').hidden = true;
+    if (editingId) return;
+    const last = clientList().find(c => c.name === name)?.last;  // reprend la dernière presta de ce client
+    if (last){
+      if (!f('fDesc').value) f('fDesc').value = last.desc || '';
+      if (!f('fAmount').value && last.amount) f('fAmount').value = String(last.amount).replace('.',',');
+    }
+  }
+  f('fClient').addEventListener('input', showSuggest);
+  f('fClient').addEventListener('blur', () => setTimeout(() => $('#suggest').hidden = true, 250));
+  $('#suggest').addEventListener('click', e => { const b = e.target.closest('[data-name]'); if (b) pickClient(b.dataset.name); });
+
+  // Petit message avec « Annuler »
+  let tTimer;
+  function toast(msg, before, undoFn){
+    $('#toastMsg').textContent = msg;
+    const undo = before ? () => { Object.assign(items.find(x=>x.id===before.id), before); save(); render(); } : undoFn;
+    const b = $('#toastUndo'); b.hidden = !undo; b.onclick = () => { undo(); $('#toast').classList.remove('show'); };
+    $('#toast').classList.add('show'); clearTimeout(tTimer); tTimer = setTimeout(()=>$('#toast').classList.remove('show'), 4000);
+  }
+
+  // Réglages, sauvegarde, export
+  $('#btnMenu').addEventListener('click', () => {
+    renderSyncCard();
+    $('#lateDays').value = settings.lateDays;
+    $('#lastBackup').textContent = settings.lastBackup ? 'Dernière sauvegarde : ' + new Date(settings.lastBackup).toLocaleDateString('fr-FR') : 'Aucune sauvegarde faite pour l\'instant.';
+    openSheet('#sheetMenu');
+  });
+  $('#btnCloseMenu').addEventListener('click', closeSheets);
+  $('#lateDays').addEventListener('change', e => { settings.lateDays = +e.target.value; saveSettings(); render(); });
+
+  async function download(name, text, type){
+    const file = new File([text], name, {type});
+    if (navigator.canShare && navigator.canShare({files:[file]})) {
+      try { await navigator.share({files:[file], title:name}); return true; } catch(err){ if (err.name==='AbortError') return false; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 2000); return true;
+  }
+  $('#btnBackup').addEventListener('click', async () => {
+    const ok = await download(`sauvegarde-presto-${today()}.json`, JSON.stringify({app:'presto', version:1, date:new Date().toISOString(), items}, null, 1), 'application/json');
+    if (ok){ settings.lastBackup = Date.now(); saveSettings(); closeSheets(); toast('Sauvegarde créée'); }
+  });
+  $('#btnRestore').addEventListener('click', () => $('#fileIn').click());
+  $('#fileIn').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const data = JSON.parse(await file.text()); const list = Array.isArray(data) ? data : data.items;
+      if (!Array.isArray(list)) throw 0;
+      if (!(await ask('Restaurer cette sauvegarde ?', `Les données actuelles seront remplacées par ${list.length} prestation(s).`, 'Restaurer'))) return;
+      items = list; save(); closeSheets(); render(); toast('Sauvegarde restaurée');
+    } catch { toast('Ce fichier n\'est pas une sauvegarde de Presto'); }
+    e.target.value = '';
+  });
+  $('#btnCsv').addEventListener('click', () => {
+    const lab = {todo:'À facturer', wait:'En attente', late:'En retard', paid:'Payée'};
+    const rows = [['Date','Client','Prestation','Montant','Statut','N° facture','Date facture','Date paiement','Moyen','Notes']];
+    [...items].sort((a,b)=>a.date.localeCompare(b.date)).forEach(p => rows.push([p.date,p.client,p.desc,String(p.amount).replace('.',','),lab[status(p)],p.invoiceNum,p.invoiceDate,p.paidDate,p.method,p.notes]));
+    const csv = '\ufeff' + rows.map(r => r.map(v => `"${String(v??'').replace(/"/g,'""')}"`).join(';')).join('\n');
+    download(`prestations-${today()}.csv`, csv, 'text/csv');
+  });
+
+  // ================= Synchronisation (Supabase) =================
+  const CFG = window.PRESTAS_CONFIG || {};
+  const SB_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js';
+  const TABLE = 'prestations', PAGE = 1000;
+  let sb = null, session = null, syncing = false, again = false, syncTimer = null, syncState = 'off', syncError = '';
+  const configured = !!(CFG.supabaseUrl && CFG.supabaseKey);
+
+  function loadLib(){
+    if (window.supabase) return Promise.resolve();
+    return new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = SB_LIB; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+  }
+  function setState(st, err = ''){
+    syncState = st; syncError = err;
+    const b = $('#btnSync'); b.hidden = !configured; b.dataset.s = st;
+    b.setAttribute('aria-label', {ok:'Synchronisé', syncing:'Synchronisation…', error:'Erreur de synchro', offline:'Hors connexion', login:'Connexion nécessaire', off:'Synchro'}[st] || 'Synchro');
+    if ($('#sheetMenu').classList.contains('open')) renderSyncCard();
+  }
+  function ago(t){
+    if (!t) return 'jamais';
+    const m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : new Date(t).toLocaleString('fr-FR', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+  }
+  function renderSyncCard(){
+    const c = $('#syncCard'); c.hidden = !configured;
+    $('#storageNote').textContent = configured && session
+      ? 'Les données sont enregistrées sur cet appareil et en ligne sur ton compte.'
+      : 'Les données sont enregistrées uniquement sur cet appareil. Pense à faire une sauvegarde de temps en temps.';
+    if (!configured) return;
+    const pending = Object.keys(sync.dirty).length;
+    if (!session){
+      c.innerHTML = `<b>Synchronisation</b><div class="st">Pas connectée : les données restent sur cet appareil.</div>
+        <div class="btns"><button class="btn btn-main" id="sLogin">Se connecter</button></div>`;
+    } else {
+      const st = {syncing:'Synchronisation en cours…', offline:'Hors connexion, la synchro reprendra toute seule.', error:''}[syncState]
+        ?? `Dernière synchro : ${ago(sync.last)}${pending ? ` · ${pending} modif${pending>1?'s':''} à envoyer` : ''}`;
+      c.innerHTML = `<b>Connectée</b> · ${esc(session.user.email || '')}<div class="st">${esc(st)}</div>
+        ${syncError ? `<div class="st err">${esc(syncError)}</div>` : ''}
+        <div class="btns"><button class="btn btn-ghost" id="sOut">Se déconnecter</button><button class="btn btn-main" id="sNow">Synchroniser</button></div>`;
+    }
+  }
+  $('#syncCard').addEventListener('click', async e => {
+    if (e.target.id === 'sLogin'){ closeSheets(); openLogin(); }
+    if (e.target.id === 'sNow') runSync();
+    if (e.target.id === 'sOut'){
+      if (!(await ask('Se déconnecter ?', 'Les prestations restent sur cet appareil, mais ne se synchronisent plus.', 'Se déconnecter'))) return;
+      await runSync(); try { await sb.auth.signOut({scope:'local'}); } catch {}
+      session = null; setState('login'); renderSyncCard();
+    }
+  });
+  $('#btnSync').addEventListener('click', () => { if (!session) openLogin(); else { $('#btnMenu').click(); runSync(); } });
+
+  function openLogin(){ $('#lErr').textContent = ''; openSheet('#sheetLogin'); }
+  $('#lLater').addEventListener('click', closeSheets);
+  $('#loginForm').addEventListener('submit', e => { e.preventDefault(); doLogin(); });
+  $('#lGo').addEventListener('click', doLogin);
+  $('#lPass').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); doLogin(); } });
+  async function doLogin(){
+    const email = $('#lEmail').value.trim(), password = $('#lPass').value;
+    if (!email || !password){ $('#lErr').textContent = "Indique ton e-mail et ton mot de passe."; return; }
+    if (!sb){ $('#lErr').textContent = "Pas de connexion internet pour l'instant."; return; }
+    $('#lGo').disabled = true; $('#lErr').textContent = 'Connexion…';
+    try {
+      const {data, error} = await sb.auth.signInWithPassword({email, password});
+      if (error) throw error;
+      session = data.session; $('#lPass').value = ''; closeSheets(); toast('Connectée ✓');
+      onLoggedIn();
+    } catch (err){
+      const m = String(err && (err.message || err));
+      $('#lErr').textContent = /invalid login|credentials/i.test(m) ? 'E-mail ou mot de passe incorrect.'
+        : /fetch|network/i.test(m) ? "Pas de connexion internet pour l'instant." : 'Connexion impossible : ' + m;
+    } finally { $('#lGo').disabled = false; }
+  }
+
+  function onLoggedIn(){
+    if (sync.user !== session.user.id){
+      // Premier passage avec ce compte : tout ce qui est sur l'appareil doit être envoyé
+      sync.user = session.user.id; sync.dirty = {}; sync.tomb = {};
+      for (const p of items){ p.updated ||= Date.now(); sync.dirty[p.id] = 1; }
+      writeLocal(); saveSync();
+    }
+    runSync();
+  }
+
+  function scheduleSync(){ if (!session) return; clearTimeout(syncTimer); syncTimer = setTimeout(runSync, 1500); }
+
+  async function runSync(){
+    if (!sb || !session) return;
+    if (syncing){ again = true; return; }
+    if (!navigator.onLine){ setState('offline'); return; }
+    syncing = true; setState('syncing');
+    try {
+      // 1. Récupérer tout ce qui est en ligne
+      const rows = [];
+      for (let from = 0; ; from += PAGE){
+        const {data, error} = await sb.from(TABLE).select('id,data,updated,deleted').order('id').range(from, from + PAGE - 1);
+        if (error) throw error;
+        rows.push(...data); if (data.length < PAGE) break;
+      }
+      // 2. Fusionner : pour chaque prestation, la version la plus récente gagne
+      const byId = new Map(items.map(p => [p.id, p])), online = new Set();
+      let changed = false;
+      for (const r of rows){
+        online.add(r.id);
+        const local = byId.get(r.id);
+        const localTs = local ? (local.updated || 0) : (sync.tomb[r.id] ?? -1);
+        if (r.updated > localTs){
+          if (r.deleted){ if (local){ items.splice(items.indexOf(local), 1); byId.delete(r.id); changed = true; } }
+          else {
+            const fresh = {...r.data, id: r.id, updated: r.updated};
+            if (local) items[items.indexOf(local)] = fresh; else items.push(fresh);
+            byId.set(r.id, fresh); changed = true;
+          }
+          delete sync.dirty[r.id]; delete sync.tomb[r.id];
+        } else if (r.updated === localTs && (!!r.deleted === !local)){
+          delete sync.dirty[r.id]; if (r.deleted) delete sync.tomb[r.id];
+        }
+      }
+      for (const p of items) if (!online.has(p.id)) sync.dirty[p.id] = 1;
+      if (changed){ writeLocal(); render(); }
+      saveSync();
+
+      // 3. Envoyer ce qui a changé ici
+      const sent = {}, out = [];
+      for (const id of Object.keys(sync.dirty)){
+        const p = byId.get(id);
+        if (p){ const {updated, ...data} = p; out.push({user_id: session.user.id, id, data, updated: p.updated, deleted: false}); sent[id] = p.updated; }
+        else if (sync.tomb[id] != null){ out.push({user_id: session.user.id, id, data: {}, updated: sync.tomb[id], deleted: true}); sent[id] = sync.tomb[id]; }
+        else delete sync.dirty[id];
+      }
+      for (let i = 0; i < out.length; i += 200){
+        const {error} = await sb.from(TABLE).upsert(out.slice(i, i + 200), {onConflict: 'user_id,id'});
+        if (error) throw error;
+      }
+      // On ne retire de la liste « à envoyer » que ce qui n'a pas rebougé pendant l'envoi
+      for (const [id, ts] of Object.entries(sent)){
+        const p = items.find(x => x.id === id);
+        if ((p && p.updated === ts) || (!p && sync.tomb[id] === ts)){ delete sync.dirty[id]; delete sync.tomb[id]; }
+      }
+      sync.last = Date.now(); saveSync(); setState('ok');
+    } catch (err){
+      const m = String(err && (err.message || err.msg || err));
+      if (/jwt|token|session|401|not authenticated/i.test(m)){ session = null; setState('login', 'Reconnecte-toi pour continuer la synchro.'); }
+      else if (!navigator.onLine || /fetch|network|load failed/i.test(m)) setState('offline');
+      else setState('error', 'La synchro a échoué : ' + m);
+    } finally {
+      syncing = false;
+      if (again){ again = false; runSync(); }
+    }
+  }
+
+  async function initSync(){
+    if (!configured){ setState('off'); return; }
+    setState('offline');
+    try { await loadLib(); } catch { setState('offline'); return; }
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'prestas.auth'}});
+    sb.auth.onAuthStateChange((ev, s) => { if (s) session = s; if (ev === 'SIGNED_OUT'){ session = null; setState('login'); } });
+    const {data} = await sb.auth.getSession(); session = data.session;
+    if (session) onLoggedIn(); else { setState('login'); openLogin(); }
+  }
+  window.addEventListener('online', () => runSync());
+  window.addEventListener('offline', () => session && setState('offline'));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') runSync(); });
+  setInterval(() => { if (document.visibilityState === 'visible') runSync(); }, 60000);
+
+  render();
+  initSync();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+})();
+</script>
+</body>
+</html>
